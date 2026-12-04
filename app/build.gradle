@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.sankalp.magichomesync'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.sankalp.magichomesync"
+        minSdk 22          // Fire OS 5 and newer
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+        versionName "1." + (System.getenv("BUILD_NUMBER") ?: "0")
+    }
+
+    // A fixed signing key so new builds install over old ones without uninstalling.
+    // It only signs this personal app; it is not a secret.
+    signingConfigs {
+        shared {
+            storeFile file('shared.keystore')
+            storePassword 'magichome'
+            keyAlias 'magichome'
+            keyPassword 'magichome'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+        debug {
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
