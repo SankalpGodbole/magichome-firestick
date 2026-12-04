@@ -117,6 +117,11 @@ public class Music {
             return new double[]{beat, now - lastUpdate < 0.4 ? level : 0.0};
         }
 
+        /** Current loudness 0..1 without consuming the beat flag (for status display). */
+        synchronized double peekLevel(double now) {
+            return now - lastUpdate < 0.4 ? level : 0.0;
+        }
+
         synchronized boolean takeDrop() {
             boolean d = dropPending;
             dropPending = false;

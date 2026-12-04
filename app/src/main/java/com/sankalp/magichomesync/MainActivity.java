@@ -235,9 +235,13 @@ public class MainActivity extends Activity {
 
         // music
         col.addView(heading("Music mode"));
-        if (!AudioCapture.supported()) {
-            TextView warn = label("Music mode needs Android 10+ (Fire OS 8). This device is Android "
-                    + Build.VERSION.RELEASE + ", so Music mode won't hear sound here.", 15);
+        TextView ver = label("This device: Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
+                + (AudioCapture.modern() ? " - full Music mode supported." : ""), 14);
+        ver.setTextColor(Color.rgb(160, 160, 170));
+        col.addView(ver);
+        if (!AudioCapture.modern()) {
+            TextView warn = label("This device is Android " + Build.VERSION.RELEASE + " (older Fire OS). Music mode "
+                    + "uses a fallback way to hear the sound that works on many, but not all, devices.", 15);
             warn.setTextColor(Color.rgb(255, 150, 150));
             col.addView(warn);
         }

@@ -270,7 +270,11 @@ public class SyncService extends Service {
                 st.append(String.format(" - colour #%06X", shown));
                 if (mode == Settings.MUSIC) {
                     if (audio != null && audio.problem != null) st.append("\n").append(audio.problem);
-                    else st.append("\nListening to the sound - play some music.");
+                    else {
+                        double lvl = audio != null ? audio.detector.peekLevel(System.nanoTime() / 1e9) : 0;
+                        st.append("\nListening via ").append(audio != null ? audio.method : "?")
+                                .append(lvl > 0.01 ? " - hearing sound." : " - no sound heard yet; play some music.");
+                    }
                 } else if (mode == Settings.SCREEN_WHOLE || mode == Settings.SCREEN_EDGES) {
                     if (s == null) st.append("\nWaiting for the first picture...");
                     else if (blackSince != 0 && t0 - blackSince > 3000)

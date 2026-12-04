@@ -8,12 +8,14 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
+import android.media.audiofx.Visualizer;
 import android.media.projection.MediaProjection;
 import android.os.Build;
 
 /**
- * Listens to the sound other apps are playing (no microphone) using Android 10+'s playback capture,
- * and feeds the beat detector. Older Android versions can't do this.
+ * Listens to the sound other apps are playing (no microphone) and feeds the beat detector.
+ * Android 10+ (Fire OS 8): playback capture. Older (Fire OS 6/7): the system Visualizer on the
+ * main output mix - the method music-visualizer apps use; it works on many but not all devices.
  */
 public class AudioCapture {
     static final int RATE = 48000;
@@ -23,10 +25,18 @@ public class AudioCapture {
     private AudioRecord record;
     private Thread thread;
     private volatile boolean running;
+    private Visualizer visualizer;
     volatile String problem = null;
+    volatile String method = "";
 
-    static boolean supported() {
+    /** True on Android 10+, where playback capture is available. */
+    static boolean modern() {
         return Build.VERSION.SDK_INT >= 29;
+    }
+
+    /** Some way to hear the sound exists on every supported version (the old one may still fail). */
+    static boolean supported() {
+        return true;
     }
 
     static boolean hasPermission(Context c) {
@@ -35,14 +45,11 @@ public class AudioCapture {
     }
 
     boolean start(Context ctx, MediaProjection projection) {
-        if (!supported()) {
-            problem = "Music mode needs Android 10 or newer (Fire OS 8).";
-            return false;
-        }
         if (!hasPermission(ctx)) {
             problem = "Allow the audio permission (open the app and pick Music mode again).";
             return false;
         }
+        if (!modern()) return startVisualizer();
         try {
             record = build(projection);
             record.startRecording();
@@ -51,6 +58,7 @@ public class AudioCapture {
             record = null;
             return false;
         }
+        method = "playback capture";
         running = true;
         thread = new Thread(this::loop, "audio");
         thread.start();
@@ -102,7 +110,54 @@ public class AudioCapture {
         }
     }
 
+    /** Older Android: listen to the whole output mix (audio session 0). */
+    private boolean startVisualizer() {
+        try {
+            visualizer = new Visualizer(0);
+            int[] range = Visualizer.getCaptureSizeRange();
+            visualizer.setCaptureSize(Math.min(range[1], BLOCK));
+            visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                @Override
+                public void onWaveFormDataCapture(Visualizer v, byte[] wave, int samplingRateMilliHz) {
+                    int n = Integer.highestOneBit(Math.max(2, wave.length));
+                    float[] x = new float[n];
+                    for (int i = 0; i < n; i++) x[i] = ((wave[i] & 0xFF) - 128) / 128f;
+                    int rate = samplingRateMilliHz > 0 ? samplingRateMilliHz / 1000 : 44100;
+                    double[] f = Music.features(x, rate);
+                    detector.update(f[0], f[1], f[2], f[3], f[4], System.nanoTime() / 1e9);
+                }
+
+                @Override
+                public void onFftDataCapture(Visualizer v, byte[] fft, int samplingRate) {
+                }
+            }, Visualizer.getMaxCaptureRate(), true, false);
+            visualizer.setEnabled(true);
+        } catch (Throwable e) {
+            if (visualizer != null) {
+                try {
+                    visualizer.release();
+                } catch (Throwable ignored) {
+                }
+                visualizer = null;
+            }
+            problem = "This Fire Stick doesn't let apps hear its sound (" + e.getClass().getSimpleName()
+                    + "). Use the PC app for music.";
+            return false;
+        }
+        problem = null;
+        method = "visualizer (older Fire OS)";
+        return true;
+    }
+
     void stop() {
+        if (visualizer != null) {
+            try {
+                visualizer.setEnabled(false);
+                visualizer.release();
+            } catch (Throwable ignored) {
+            }
+            visualizer = null;
+        }
         running = false;
         if (record != null) {
             try {

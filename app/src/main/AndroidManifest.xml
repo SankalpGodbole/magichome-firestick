@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Music mode: lets the app hear what other apps play (no microphone is used) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- Runs on TVs (no touchscreen) as well as phones -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
